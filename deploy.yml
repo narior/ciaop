@@ -1,0 +1,35 @@
+name: Deploy VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -euo pipefail
+
+            DEPLOY_PATH="${{ secrets.VPS_PATH }}"
+            DEPLOY_BRANCH="${{ secrets.DEPLOY_BRANCH || 'main' }}"
+            if [ ! -d "$DEPLOY_PATH/.git" ]; then
+              echo "Repository non trovato in $DEPLOY_PATH"
+              echo "Clonalo una volta sul VPS e poi rilancia questo workflow."
+              exit 1
+            fi
+
+            cd "$DEPLOY_PATH"
+            git fetch --all --prune
+            git reset --hard "origin/$DEPLOY_BRANCH"
+
+            docker compose pull
+            docker compose up -d --remove-orphans
